@@ -1,0 +1,99 @@
+.denis-menu-button {
+    display: none;
+}
+
+.denis-menu-button:focus-visible,
+[data-denis-menu]:focus-visible {
+    outline: 2px solid #d4af37;
+    outline-offset: 2px;
+}
+
+.denis-celda-turno {
+    display: grid;
+    width: 100%;
+    min-height: 44px;
+    align-content: center;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
+}
+
+.denis-celda-turno:focus-visible,
+.tabla-scroll:focus-visible {
+    outline: 2px solid #9a7220;
+    outline-offset: -2px;
+}
+
+.tabla-disponibilidad .celda-barbero:has(.denis-celda-turno) {
+    padding-block: 0;
+}
+
+@media (max-width: 768px) {
+    header .denis-menu-button {
+        display: grid;
+        place-items: center;
+        flex: 0 0 44px;
+        width: 44px;
+        height: 44px;
+        margin-inline-start: auto;
+        border: 1px solid #8b7541;
+        border-radius: 8px;
+        background: #28251e;
+        color: #f4d778;
+        font-size: 1.15rem;
+        cursor: pointer;
+    }
+
+    header .denis-nav-movil.active {
+        display: block;
+        position: absolute;
+        inset: 100% 0 auto;
+        padding: 10px 5%;
+        background: #1a1a1a;
+        box-shadow: 0 6px 12px #17120d38;
+    }
+
+    header .denis-nav-movil ul {
+        display: grid;
+        gap: 4px;
+    }
+
+    header .denis-nav-movil a {
+        display: flex;
+        align-items: center;
+        min-height: 44px;
+        padding: 8px 12px;
+    }
+
+    header:has(.denis-menu-button) > .container {
+        gap: 8px;
+    }
+
+    header:has(.denis-menu-button) .logo {
+        min-width: 0;
+    }
+
+    .tabla-turnos-admin tbody,
+    .tabla-turnos-admin tbody tr {
+        width: 100%;
+    }
+
+    .tabla-turnos-admin td[data-label] {
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: anywhere;
+    }
+
+    .tabla-turnos-admin td[data-label]::before {
+        display: block;
+        float: none;
+        font-size: .82rem;
+    }
+
+    .tabla-turnos-admin td[data-label="Acciones"] button {
+        min-width: 44px;
+        min-height: 44px;
+    }
+}

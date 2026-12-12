@@ -1,61 +1,35 @@
 document.addEventListener('DOMContentLoaded', () => {
-    console.log('login.js cargado');
-
+    const accesoSolicitado = new URLSearchParams(location.search).get('rol');
+    const rol = accesoSolicitado === 'admin' ? 'admin' : 'barbero';
     const form = document.getElementById('loginForm');
     const errorMsg = document.getElementById('errorMsg');
-
-    if (!form) return;
-
-    form.addEventListener('submit', async (e) => {
+    if (!Object.hasOwn(window.DenisAcceso.roles, rol)) return;
+    form.hidden = false;
+    document.getElementById('denis-login-titulo').textContent = rol === 'admin' ? 'Acceso Administración' : 'Acceso personal';
+    document.getElementById('denis-login-descripcion').textContent = 'Ingresá con tu correo autorizado.';
+    const boton = form.querySelector('button[type="submit"]');
+    const mostrar = texto => { errorMsg.textContent = texto; errorMsg.style.display = 'block'; };
+    form.addEventListener('submit', async e => {
         e.preventDefault();
-
+        if (boton.disabled) return;
         errorMsg.style.display = 'none';
-
         const email = document.getElementById('email').value.trim();
-        const password = document.getElementById('password').value.trim();
-
-        if (!email || !password) {
-            errorMsg.textContent = 'Completá todos los campos';
-            errorMsg.style.display = 'block';
-            return;
-        }
-
-        // 1️⃣ Login
-        const { data, error } = await window.db.auth.signInWithPassword({
-            email,
-            password
-        });
-
-        if (error) {
-            errorMsg.textContent = 'Correo o contraseña incorrectos';
-            errorMsg.style.display = 'block';
-            return;
-        }
-
-        // 2️⃣ Obtener rol
-        const { data: profile, error: profileError } = await window.db
-            .from('profiles')
-            .select('rol')
-            .eq('id', data.user.id)
-            .single();
-
-        if (profileError || !profile) {
-            errorMsg.textContent = 'No se pudo verificar el rol';
-            errorMsg.style.display = 'block';
-            await window.db.auth.signOut();
-            return;
-        }
-
-        // 3️⃣ Redirigir según rol
-        if (profile.rol === 'admin') {
-            window.location.href = 'admin.html';
-        } else if (profile.rol === 'barbero') {
-            window.location.href = 'PanelBarberos.html';
-        } else {
-            errorMsg.textContent = 'Rol no autorizado';
-            errorMsg.style.display = 'block';
-            await window.db.auth.signOut();
-        }
+        const password = document.getElementById('password').value;
+        if (!email || !password) return mostrar('Completá todos los campos.');
+        boton.disabled = true;
+        try {
+            const {error} = await window.db.auth.signInWithPassword({email,password});
+            if (error) return mostrar('Correo o contraseña incorrectos.');
+            const acceso = await window.DenisAcceso.identidad();
+            if (!acceso || acceso.rol !== rol) {
+                await window.DenisAcceso.cerrarLocal();
+                return mostrar('Esta cuenta no tiene acceso a este panel.');
+            }
+            location.replace(window.DenisAcceso.roles[rol]);
+        } catch (error) {
+            console.error('Error al verificar acceso:', error);
+            await window.DenisAcceso.cerrarLocal();
+            mostrar('No se pudo verificar el acceso. Intentá nuevamente.');
+        } finally { boton.disabled = false; }
     });
 });
-

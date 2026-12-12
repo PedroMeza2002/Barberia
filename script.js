@@ -2,38 +2,40 @@
 // SCRIPT.JS - Página Principal Actualizada
 // ============================================
 
+function escaparPublicoDenis(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'}[c]));
+}
+
 // 1. DATOS INICIALES
 let barberos = []; // Se llenará desde Supabase
 let horariosDisponibles = []; // Horarios en filas (8:00 - 19:00)
 
-const servicios = [
-    { id: 1, nombre: "Corte", precio: 30000 },
-    { id: 2, nombre: "Corte con sombreado", precio: 40000 },
-    { id: 3, nombre: "Barba máquina", precio: 10000 },
-    { id: 4, nombre: "Barba navaja", precio: 15000 },
-    { id: 5, nombre: "Cejas", precio: 5000 }
-];
+let solicitudBarberos = 0;
 
 // 2. CONFIGURACIÓN SUPABASE
-const SUPABASE_URL = 'https://hcueuizcuiwscxqcmabn.supabase.co';
-const SUPABASE_KEY = 'sb_publishable_4nmQhV4bchtTGumi5J2qSA_7Rli-O1m';
-const _supabase = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const _supabase = supabase.createClient(DENIS_CONFIG.url, DENIS_CONFIG.clavePublica, {
+    auth: {
+        persistSession: false,
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+        storageKey: 'denis-publico'
+    }
+});
 
 let turnosReservados = [];
 let serviciosSeleccionados = [];
-let canalBarberos = null;
-let canalTurnos = null;
 
 // Variable global para fecha seleccionada en la tabla
 let fechaSeleccionadaTabla = null;
 
 // Variable para almacenar turnos para la tabla
 let turnosParaTabla = [];
+let solicitudTabla = 0;
+let solicitudHorarios = 0;
 
 // 3. FUNCIONES DE LOCALSTORAGE (MÁS CONFIABLE QUE COOKIES)
 function guardarTelefono(telefono) {
     localStorage.setItem('telefonoCliente', telefono);
-    console.log("📱 Teléfono guardado en localStorage:", telefono);
 }
 
 function obtenerTelefono() {
@@ -42,7 +44,6 @@ function obtenerTelefono() {
 
 function eliminarTelefono() {
     localStorage.removeItem('telefonoCliente');
-    console.log("🗑️ Teléfono eliminado de localStorage");
 }
 
 // 4. FUNCIONES DE VALIDACIÓN DE FECHA/HORA - COMPLETAMENTE CORREGIDAS
@@ -132,27 +133,22 @@ document.addEventListener('DOMContentLoaded', async function () {
     console.log("=== 🚀 INICIANDO PÁGINA ===");
     
     const telefonoGuardado = obtenerTelefono();
-    console.log("📞 Teléfono guardado:", telefonoGuardado);
     
     if (telefonoGuardado) {
         const telefonoInput = document.getElementById('telefono');
         if (telefonoInput) {
             telefonoInput.value = telefonoGuardado;
-            console.log("✅ Teléfono cargado en input:", telefonoGuardado);
         }
     }
     
     await cargarBarberosDesdeNube();
-    cargarSelectBarberos();
     inicializarFecha();
     cargarHorarios();
     cargarCheckboxServicios();
     
     if (telefonoGuardado) {
-        console.log("🔍 Cargando turnos para:", telefonoGuardado);
         await cargarTurnosDesdeNube();
     } else {
-        console.log("ℹ️ No hay teléfono guardado, mostrando mensaje inicial");
         mostrarMensajeInicial();
     }
     
@@ -167,13 +163,12 @@ document.addEventListener('DOMContentLoaded', async function () {
 
 // 6. FUNCIONES DE CARGA DE BARBEROS
 async function cargarBarberosDesdeNube() {
-    console.log("🔄 Cargando barberos desde Supabase...");
+    const solicitud = ++solicitudBarberos;
     
     try {
         const { data: barberosDB, error } = await _supabase
-            .from('barberos')
-            .select('*')
-            .order('id', { ascending: true });
+            .rpc('denis_personal_con_fotos');
+        if (solicitud !== solicitudBarberos) return;
         
         if (error) {
             console.error('❌ Error cargando barberos:', error);
@@ -187,14 +182,16 @@ async function cargarBarberosDesdeNube() {
             id: b.id,
             nombre: b.nombre || "Sin nombre",
             especialidad: b.especialidad || "Corte y barba",
-            disponible: b.activo !== false,
-            telefono: b.telefono || "",
-            email: b.email || "",
+            disponible: b.activo === true && (b.servicios?.length ?? 0) > 0,
+            tipo: b.tipo || "Barbero",
+            fotoVersion: b.foto_version,
+            servicios: b.servicios || [],
             iniciales: b.nombre ? b.nombre.charAt(0).toUpperCase() : "B"
         }));
         
         renderizarBarberos();
         actualizarContadorDisponibles();
+        cargarSelectBarberos();
         
     } catch (error) {
         console.error("❌ Error en cargarBarberosDesdeNube:", error);
@@ -212,31 +209,22 @@ async function cargarTurnosDesdeNube() {
         
         if (telefonoInput && telefonoInput.value.trim()) {
             telefono = telefonoInput.value.trim();
-            console.log("📱 Teléfono desde input:", telefono);
             guardarTelefono(telefono);
         } else {
             telefono = obtenerTelefono();
-            console.log("💾 Teléfono desde localStorage:", telefono);
             if (telefono && telefonoInput && !telefonoInput.value) {
                 telefonoInput.value = telefono;
             }
         }
         
         if (!telefono) {
-            console.log("⚠️ No se encontró teléfono");
             mostrarMensajeInicial();
             return;
         }
         
-        console.log("🔍 Consultando turnos para teléfono:", telefono);
         
         const { data, error } = await _supabase
-            .from('turnos')
-            .select('*')
-            .eq('completado', false)
-            .eq('telefono', telefono)
-            .order('fecha', { ascending: true })
-            .order('hora', { ascending: true });
+            .rpc('denis_mis_turnos', {p_telefono: telefono});
 
         if (error) {
             console.error('❌ Error cargando turnos:', error);
@@ -269,7 +257,7 @@ function mostrarMensajeInicial() {
         container.innerHTML = `
             <div class="sin-turnos">
                 <i class="fas fa-calendar-plus"></i>
-                <p>${mensaje}</p>
+                <p>${escaparPublicoDenis(mensaje)}</p>
             </div>
         `;
     }
@@ -294,10 +282,14 @@ async function cargarTablaDisponibilidad() {
     
     console.log("📅 Fecha para tabla:", fechaSeleccionadaTabla);
     
+    const solicitud = ++solicitudTabla;
+    const fecha = new Date(fechaSeleccionadaTabla);
+    const datos = await consultarAgendaDenis(fechaLocalAgenda(fecha));
+    if (solicitud !== solicitudTabla || fecha.getTime() !== fechaSeleccionadaTabla.getTime() || datos === null) return;
+    turnosParaTabla = datos;
     generarHorariosParaTabla();
-    await cargarTurnosParaFecha(fechaSeleccionadaTabla);
     mostrarDebugFechas();
-    renderizarTablaBarberosHorarios(fechaSeleccionadaTabla);
+    renderizarTablaBarberosHorarios(fecha);
 }
 
 function obtenerFechaSeleccionadaTabla() {
@@ -379,52 +371,27 @@ function generarHorariosParaTabla() {
     console.log("✅ Horarios generados:", horariosDisponibles.length);
     console.log("Último horario:", horarios.length ? horarios[horarios.length - 1].hora : "Sin horarios");
 }
-async function cargarTurnosParaFecha(fecha) {
+function fechaLocalAgenda(fecha) {
+    const mes = String(fecha.getMonth() + 1).padStart(2, '0');
+    const dia = String(fecha.getDate()).padStart(2, '0');
+    return `${fecha.getFullYear()}-${mes}-${dia}`;
+}
+
+async function consultarAgendaDenis(fecha) {
     try {
-        const fechaStr = fecha.toISOString().split('T')[0];
-        console.log("🔍 Cargando turnos para fecha:", fechaStr);
-        
-        const cacheKey = `turnos_${fechaStr}`;
-        const cacheTime = localStorage.getItem(`${cacheKey}_time`);
-        
-        if (cacheTime && (Date.now() - parseInt(cacheTime)) < 10000) {
-            const cachedData = localStorage.getItem(cacheKey);
-            if (cachedData) {
-                console.log("📦 Usando datos en caché para:", fechaStr);
-                turnosParaTabla = JSON.parse(cachedData);
-                return turnosParaTabla;
-            }
-        }
-        
-        const { data, error } = await _supabase
-            .from('turnos')
-            .select('id, fecha, hora, barbero_id, barbero_nombre')
-            .eq('fecha', fechaStr)
-            .eq('completado', false)
-            .order('hora', { ascending: true });
-
-        if (error) {
-            console.error('❌ Error cargando turnos para tabla:', error);
-            return [];
-        }
-
-        console.log("✅ Turnos encontrados para tabla:", data ? data.length : 0);
-        turnosParaTabla = data || [];
-        
-        localStorage.setItem(cacheKey, JSON.stringify(turnosParaTabla));
-        localStorage.setItem(`${cacheKey}_time`, Date.now().toString());
-        
-        return turnosParaTabla;
-        
+        const { data, error } = await _supabase.rpc('denis_disponibilidad_agenda', {p_fecha: fecha});
+        if (error) throw error;
+        return data || [];
     } catch (error) {
-        console.error("❌ Error en cargarTurnosParaFecha:", error);
-        return [];
+        console.error('Error cargando disponibilidad:', error);
+        mostrarMensaje('No se pudo actualizar la disponibilidad. Intentá nuevamente.', 'error');
+        return null;
     }
 }
 
 async function limpiarCacheTurnos() {
     if (!fechaSeleccionadaTabla) return;
-    const fechaStr = fechaSeleccionadaTabla.toISOString().split('T')[0];
+    const fechaStr = fechaLocalAgenda(fechaSeleccionadaTabla);
     const cacheKey = `turnos_${fechaStr}`;
     localStorage.removeItem(cacheKey);
     localStorage.removeItem(`${cacheKey}_time`);
@@ -437,7 +404,7 @@ function renderizarTablaBarberosHorarios(fecha) {
     
     if (!container || !mesActual) return;
     
-    const fechaStr = fecha.toISOString().split('T')[0];
+    const fechaStr = fechaLocalAgenda(fecha);
     const fechaFormateada = formatearFechaParaTabla(fechaStr);
     
     mesActual.textContent = fechaFormateada;
@@ -446,15 +413,15 @@ function renderizarTablaBarberosHorarios(fecha) {
     
     let tablaHTML = `
         <div class="tabla-disponibilidad-container">
-            <div class="tabla-scroll">
+            <div class="tabla-scroll" tabindex="0" role="region" aria-label="Horarios por profesional">
                 <table class="tabla-disponibilidad">
                     <thead>
                         <tr>
-                            <th class="col-horario">HORARIO</th>
+                            <th scope="col" class="col-horario">HORARIO</th>
     `;
     
     barberosDisponibles.forEach(barbero => {
-        tablaHTML += `<th class="col-barbero">${barbero.nombre.toUpperCase()}</th>`;
+        tablaHTML += `<th scope="col" class="col-barbero">${escaparPublicoDenis(barbero.nombre)}<small class="denis-tipo-turno">${escaparPublicoDenis(barbero.tipo)}</small></th>`;
     });
     
     tablaHTML += `
@@ -481,7 +448,7 @@ function renderizarTablaBarberosHorarios(fecha) {
                 tablaHTML += `
                     <td class="celda-barbero celda-descanso" 
                         data-barbero-id="${barbero.id}"
-                        data-barbero-nombre="${barbero.nombre}"
+                        data-barbero-nombre="${escaparPublicoDenis(barbero.nombre)}"
                         data-hora="${horario.hora}"
                         data-fecha="${fechaStr}"
                         data-estado="DESCANSO"
@@ -511,25 +478,28 @@ function renderizarTablaBarberosHorarios(fecha) {
                 const textoEstado = obtenerTextoEstadoBarbero(estado, barbero);
                 const esSeleccionable = estado === 'DISPONIBLE' && !esPasado;
                 const esNoLaborable = !esDiaLaborable(fecha);
-                
+                const seleccionada = esSeleccionable && coincideConTurnoElegido(barbero.id, fechaStr, horario.hora);
+
                 let claseFinal = `celda-barbero ${claseEstado}`;
                 if (esSeleccionable) claseFinal += ' seleccionable';
+                if (seleccionada) claseFinal += ' seleccionada';
                 if (esNoLaborable) claseFinal += ' estado-no-laborable';
                 
                 tablaHTML += `
                     <td class="${claseFinal}" 
                         data-barbero-id="${barbero.id}"
-                        data-barbero-nombre="${barbero.nombre}"
+                        data-barbero-nombre="${escaparPublicoDenis(barbero.nombre)}"
                         data-hora="${horario.hora}"
                         data-fecha="${fechaStr}"
                         data-estado="${estado}"
-                        ${esSeleccionable && !esNoLaborable ? 'onclick="seleccionarCeldaBarbero(this)"' : ''}
-                        title="${obtenerTooltipBarbero(estado, barbero, horario.hora, esNoLaborable)}"
-                        data-iniciales="${barbero.iniciales}">
+                        title="${escaparPublicoDenis(obtenerTooltipBarbero(estado, barbero, horario.hora, esNoLaborable))}"
+                        data-iniciales="${escaparPublicoDenis(barbero.iniciales)}">
                         
-                        <div class="estado-contenido">
-                            ${textoEstado}
-                        </div>
+                        ${esSeleccionable && !esNoLaborable
+                            ? `<button type="button" class="denis-celda-turno"
+                                aria-label="Reservar con ${escaparPublicoDenis(barbero.nombre)} a las ${horario.hora}"
+                                onclick="seleccionarCeldaBarbero(this.closest('td'))">${textoEstado}</button>`
+                            : `<div class="estado-contenido">${textoEstado}</div>`}
                     </td>
                 `;
             });
@@ -545,7 +515,9 @@ function renderizarTablaBarberosHorarios(fecha) {
         </div>
     `;
     
+    const desplazamiento = container.querySelector('.tabla-scroll')?.scrollLeft || 0;
     container.innerHTML = tablaHTML;
+    container.querySelector('.tabla-scroll').scrollLeft = desplazamiento;
     agregarNavegacionTablaBarberos(fecha);
     actualizarLeyendaTablaBarberos();
 }
@@ -578,23 +550,15 @@ function obtenerEstadoBarberoEnHorario(barberoId, hora) {
         }
     }
     
-    if (turnosParaTabla && turnosParaTabla.length > 0) {
-        const turnoExistente = turnosParaTabla.find(t => 
-            t.barbero_id === barberoId && t.hora === hora
-        );
-        
-        if (turnoExistente) {
-            return 'OCUPADO';
-        }
-    }
-    
-    return 'DISPONIBLE';
+    const tramo = turnosParaTabla.find(t => String(t.barbero_id) === String(barberoId) && t.hora === hora);
+    return tramo?.estado || 'DISPONIBLE';
 }
 
 function obtenerClaseEstadoBarbero(estado) {
     switch(estado) {
         case 'DISPONIBLE': return 'estado-disponible-barbero';
-        case 'OCUPADO': return 'estado-ocupado-barbero';
+        case 'OCUPADO':
+        case 'BLOQUEADO': return 'estado-ocupado-barbero';
         case 'DESCANSO': return 'estado-descanso-barbero';
         case 'NO_LABORABLE': return 'estado-no-laborable';
         case 'PASADO': return 'estado-pasado-barbero';
@@ -605,9 +569,11 @@ function obtenerClaseEstadoBarbero(estado) {
 function obtenerTextoEstadoBarbero(estado, barbero) {
     switch(estado) {
         case 'DISPONIBLE': 
-            return `<span class="texto-disponible">LIBRE</span><span class="nombre-barbero">${barbero.nombre}</span>`;
+            return `<span class="texto-disponible">LIBRE</span><span class="nombre-barbero">${escaparPublicoDenis(barbero.nombre)}</span>`;
         case 'OCUPADO': 
             return `<span class="texto-ocupado">OCUPADO</span>`;
+        case 'BLOQUEADO':
+            return `<span class="texto-ocupado">BLOQUEADO</span>`;
         case 'DESCANSO': 
             return `<span class="texto-descanso">DESCANSO</span>`;
         case 'NO_LABORABLE':
@@ -629,6 +595,8 @@ function obtenerTooltipBarbero(estado, barbero, hora, esNoLaborable = false) {
             return `Click para reservar con ${barbero.nombre} a las ${hora} hs`;
         case 'OCUPADO': 
             return `${barbero.nombre} ya tiene un turno a las ${hora} hs`;
+        case 'BLOQUEADO':
+            return 'Horario bloqueado por la barbería';
         case 'DESCANSO': 
             return `Horario de descanso/almuerzo (12:00-12:30)`;
         case 'NO_LABORABLE':
@@ -640,7 +608,13 @@ function obtenerTooltipBarbero(estado, barbero, hora, esNoLaborable = false) {
     }
 }
 
-function seleccionarCeldaBarbero(celda) {
+function coincideConTurnoElegido(barbero, fecha, hora) {
+    return document.getElementById('barbero')?.value === String(barbero)
+        && document.getElementById('fecha')?.value === fecha
+        && document.getElementById('hora')?.value === hora;
+}
+
+async function seleccionarCeldaBarbero(celda) {
     const barberoId = parseInt(celda.dataset.barberoId);
     const barberoNombre = celda.dataset.barberoNombre;
     const hora = celda.dataset.hora;
@@ -651,6 +625,9 @@ function seleccionarCeldaBarbero(celda) {
     
     if (estado !== 'DISPONIBLE') {
         switch(estado) {
+            case 'BLOQUEADO':
+                mostrarMensaje('Este horario está bloqueado.', 'error');
+                break;
             case 'OCUPADO':
                 mostrarMensaje('Este horario ya está ocupado. Por favor, selecciona otro.', 'error');
                 break;
@@ -694,18 +671,11 @@ function seleccionarCeldaBarbero(celda) {
     if (fechaInput && horaSelect && barberoSelect) {
         fechaInput.value = fecha;
         
-        let option = [...horaSelect.options].find(opt => opt.value === hora);
-        
-        if (!option) {
-            option = document.createElement('option');
-            option.value = hora;
-            option.textContent = hora;
-            horaSelect.appendChild(option);
-        }
-        
-        horaSelect.value = hora;
-        barberoSelect.value = barberoId;
-        
+        barberoSelect.value = String(barberoId);
+        cargarCheckboxServicios();
+        await cargarHorarios(hora);
+        if (!coincideConTurnoElegido(barberoId, fecha, hora)) return;
+
         const fechaFormateada = formatearFecha(fecha);
         
         mostrarMensaje(`Turno seleccionado: ${fechaFormateada} a las ${hora} hs con ${barberoNombre}`, 'exito');
@@ -737,6 +707,7 @@ function agregarNavegacionTablaBarberos(fecha) {
     const esHoyFecha = esHoy(fecha);
     const esLaborable = esDiaLaborable(fecha);
     
+    const controlActivo = navContainer.contains(document.activeElement) ? document.activeElement.id : '';
     navContainer.innerHTML = `
         <div class="controles-fecha">
             <button class="btn-navegacion" id="btn-dia-anterior-barbero">
@@ -768,6 +739,7 @@ function agregarNavegacionTablaBarberos(fecha) {
     document.getElementById('btn-dia-anterior-barbero')?.addEventListener('click', () => cambiarDiaTablaBarbero(-1));
     document.getElementById('btn-hoy-barbero')?.addEventListener('click', () => irAlHoyTablaBarbero());
     document.getElementById('btn-dia-siguiente-barbero')?.addEventListener('click', () => cambiarDiaTablaBarbero(1));
+    if (controlActivo) document.getElementById(controlActivo)?.focus({preventScroll:true});
 }
 
 function fechaFormateada(fecha) {
@@ -817,7 +789,7 @@ function actualizarLeyendaTablaBarberos() {
                 </div>
                 <div class="leyenda-item">
                     <span class="leyenda-color ocupado-barbero"></span>
-                    <span class="leyenda-texto">Ocupado</span>
+                    <span class="leyenda-texto">Ocupado o bloqueado</span>
                 </div>
                 <div class="leyenda-item">
                     <span class="leyenda-color descanso-barbero"></span>
@@ -843,77 +815,59 @@ function actualizarLeyendaTablaBarberos() {
 }
 
 // ✅ FUNCIÓN CORREGIDA: cargarHorarios (Horarios hasta 19:00, descanso solo 12:00-12:30)
-function cargarHorarios() {
+async function cargarHorarios(horaPreferida) {
     const select = document.getElementById('hora');
     if (!select) return;
-    
-    const fechaInput = document.getElementById('fecha');
-    const fechaSeleccionada = fechaInput ? fechaInput.value : '';
-    
-    console.log("🔄 Cargando horarios para fecha:", fechaSeleccionada);
-    
-    if (!fechaSeleccionada) {
-        select.innerHTML = '<option value="">Selecciona una fecha primero</option>';
+    const fecha = document.getElementById('fecha')?.value;
+    const barbero = document.getElementById('barbero')?.value;
+    const solicitud = ++solicitudHorarios;
+    const clave = `${barbero}|${fecha}`;
+    const mostrarEstado = texto => {
+        select.replaceChildren(new Option(texto, ''));
         select.disabled = true;
+    };
+
+    if (!fecha || !barbero) {
+        mostrarEstado('Elegí un barbero y una fecha');
         return;
     }
 
-    const [anio, mes, dia] = fechaSeleccionada.split('-').map(Number);
-    const fechaObj = new Date(anio, mes - 1, dia);
-    
-    if (!esDiaLaborable(fechaObj)) {
-        select.innerHTML = '<option value="">Día no laborable (domingo)</option>';
-        select.disabled = true;
-        return;
-    }
-    
-    const esHoyFecha = esHoy(fechaObj);
-    const ahora = new Date();
+    const fechaObj = new Date(fecha + 'T00:00:00');
     const horaFin = obtenerHoraFinPorFecha(fechaObj);
-    
     if (horaFin === null) {
-        select.innerHTML = '<option value="">Día no laborable (domingo)</option>';
-        select.disabled = true;
+        mostrarEstado('Día no laborable (domingo)');
         return;
     }
-    
-    let opcionesHTML = '<option value="">Selecciona una hora</option>';
-    let horariosDisponibles = 0;
-    
-    const descansoInicio = 12 * 60;
-    const descansoFin = 12 * 60 + 30;
-    
-    for (let h = 8; h <= horaFin; h++) {
-        for (let m = 0; m < 60; m += 30) {
-            if (h === horaFin && m > 0) break;
-            
-            const hora = `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}`;
-            const minutosHora = h * 60 + m;
-            
-            if (minutosHora >= descansoInicio && minutosHora <= descansoFin) {
-                continue;
-            }
-            
-            let disponible = true;
-            if (esHoyFecha) {
-                const minutosActual = ahora.getHours() * 60 + ahora.getMinutes();
-                if (minutosHora < minutosActual) {
-                    disponible = false;
-                }
-            }
-            
-            if (disponible) {
-                opcionesHTML += `<option value="${hora}">${hora}</option>`;
-                horariosDisponibles++;
-            }
+
+    if (horaPreferida || select.dataset.agenda !== clave) mostrarEstado('Cargando horarios…');
+    const agenda = await consultarAgendaDenis(fecha);
+    if (solicitud !== solicitudHorarios) return;
+    if (!agenda) {
+        mostrarEstado('Disponibilidad sin confirmar');
+        return;
+    }
+
+    const ocupados = new Set(agenda.filter(t => String(t.barbero_id) === barbero).map(t => t.hora));
+    const opciones = [];
+    const ahora = new Date();
+    for (let minutos = 8 * 60; minutos <= horaFin * 60; minutos += 30) {
+        if (minutos >= 12 * 60 && minutos < 13 * 60) continue;
+        const hora = `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
+        if (!ocupados.has(hora) && new Date(`${fecha}T${hora}:00`) > ahora) {
+            opciones.push(new Option(hora, hora));
         }
     }
-    
-    select.innerHTML = opcionesHTML;
-    select.disabled = horariosDisponibles === 0;
-    
-    if (horariosDisponibles === 0) {
-        select.innerHTML = '<option value="">No hay horarios disponibles</option>';
+
+    const ultimaHora = select.dataset.agenda === clave ? select.value : '';
+    select.dataset.agenda = clave;
+    select.replaceChildren(new Option(opciones.length ? 'Seleccioná una hora' : 'Sin horarios disponibles', ''), ...opciones);
+    select.disabled = opciones.length === 0;
+    // Si el cliente eligió otra hora mientras llegaba Realtime, conservamos su última elección.
+    const conservar = horaPreferida ?? ultimaHora;
+    if (opciones.some(opcion => opcion.value === conservar)) {
+        select.value = conservar;
+    } else if (conservar && ocupados.has(conservar)) {
+        mostrarMensaje('El horario seleccionado dejó de estar disponible. Elegí otro.', 'error');
     }
 }
 
@@ -924,7 +878,8 @@ async function reservarTurno() {
     const telefono = document.getElementById('telefono').value.trim();
     const barberoId = parseInt(document.getElementById('barbero').value);
     const fecha = document.getElementById('fecha').value;
-    const hora = document.getElementById('hora').value;
+    const horaSelect = document.getElementById('hora');
+    const hora = horaSelect.disabled ? '' : horaSelect.value;
 
     console.log("Datos del formulario:", {
         nombre, telefono, barberoId, fecha, hora,
@@ -951,65 +906,27 @@ async function reservarTurno() {
         return;
     }
 
-    try {
-        console.log("🔍 Verificando disponibilidad atómica...");
-        
-        const { data: turnosExistentes, error: errorVerificacion } = await _supabase
-            .from('turnos')
-            .select('id')
-            .eq('barbero_id', barberoId)
-            .eq('fecha', fecha)
-            .eq('hora', hora)
-            .eq('completado', false);
-
-        if (errorVerificacion) {
-            console.error('❌ Error verificando disponibilidad:', errorVerificacion);
-            mostrarMensaje('Error al verificar disponibilidad. Por favor, intente nuevamente.', 'error');
-            return;
-        }
-
-        if (turnosExistentes && turnosExistentes.length > 0) {
-            console.log("❌ Turno ya reservado por otro usuario:", turnosExistentes);
-            mostrarMensaje('Este horario ya está reservado con este barbero. Por favor, selecciona otro horario.', 'error');
-            
-            await cargarTablaDisponibilidad();
-            cargarHorarios();
-            
-            return;
-        }
-
-        console.log("✅ Horario disponible para reserva");
-
-    } catch (error) {
-        console.error("❌ Error en verificación atómica:", error);
-        mostrarMensaje('Error al verificar disponibilidad. Por favor, intente nuevamente.', 'error');
-        return;
-    }
-
-    const nuevoTurno = {
-        cliente: nombre,
-        telefono: telefono,
-        barbero_id: barberoId,
-        barbero_nombre: barbero.nombre,
-        servicios: serviciosSeleccionados,
-        precio_total: serviciosSeleccionados.reduce((sum, s) => sum + s.precio, 0),
-        fecha: fecha,
-        hora: hora,
-        completado: false,
-        fecha_creacion: new Date().toISOString()
-    };
-
-    console.log("📋 Reservando turno:", nuevoTurno);
-
-    const { data, error } = await _supabase
-        .from('turnos')
-        .insert([nuevoTurno])
-        .select();
+    const preciosVistos = Object.fromEntries(serviciosSeleccionados.map(s => [s.id, s.precio]));
+    const { data, error } = await _supabase.rpc('denis_reservar_con_precio', {
+        p_cliente: nombre,
+        p_telefono: telefono,
+        p_barbero: barberoId,
+        p_fecha: fecha,
+        p_hora: hora,
+        p_servicios: serviciosSeleccionados.map(s => s.id),
+        p_precios_vistos: preciosVistos
+    });
 
     if (error) {
         console.error('❌ Error al reservar:', error);
         
-        if (error.code === '23505') {
+        if (error.code === 'PT423') {
+            await Promise.all([cargarTablaDisponibilidad(), cargarHorarios()]);
+            mostrarMensaje('Ese horario está bloqueado. Elegí otro.', 'error');
+        } else if (error.code === 'PT409') {
+            await cargarBarberosDesdeNube();
+            mostrarMensaje('Los servicios o precios cambiaron. Revisá tu selección antes de confirmar.', 'error');
+        } else if (error.code === '23505') {
             mostrarMensaje('Este horario ya fue reservado por otra persona. Por favor, selecciona otro horario.', 'error');
             
             await cargarTablaDisponibilidad();
@@ -1018,10 +935,8 @@ async function reservarTurno() {
             mostrarMensaje('Error al reservar: ' + error.message, 'error');
         }
     } else {
-        console.log('✅ Turno reservado exitosamente en Supabase:', data);
         
         await limpiarCacheTurnos();
-        enviarNotificacionWhatsapp(nuevoTurno);
         mostrarMensaje('✅ ¡Turno reservado exitosamente!', 'exito');
         guardarTelefono(telefono);
         limpiarFormulario();
@@ -1033,97 +948,9 @@ async function reservarTurno() {
 }
 
 function configurarSuscripcionesRealtime() {
-    console.log("📡 Configurando suscripciones en tiempo real...");
-    
-    canalBarberos = _supabase
-        .channel('cambios-barberos-pagina')
-        .on('postgres_changes', 
-            { 
-                event: 'UPDATE', 
-                schema: 'public', 
-                table: 'barberos' 
-            }, 
-            (payload) => {
-                console.log('🔄 Cambio en barbero detectado:', payload);
-                actualizarBarberoIndividual(payload.new);
-            }
-        )
-        .subscribe((status) => {
-            console.log('📶 Estado suscripción barberos:', status);
-        });
-    
-    canalTurnos = _supabase
-        .channel('cambios-turnos-pagina')
-        .on('postgres_changes', 
-            { 
-                event: 'INSERT', 
-                schema: 'public', 
-                table: 'turnos' 
-            }, 
-            async (payload) => {
-                console.log('🔄 Nuevo turno insertado:', payload.new);
-                await limpiarCacheTurnos();
-                await Promise.all([
-                    cargarTurnosDesdeNube(),
-                    cargarTablaDisponibilidad()
-                ]);
-            }
-        )
-        .on('postgres_changes',
-            {
-                event: 'DELETE',
-                schema: 'public',
-                table: 'turnos'
-            },
-            async (payload) => {
-                console.log('🔄 Turno eliminado:', payload.old);
-                await limpiarCacheTurnos();
-                await Promise.all([
-                    cargarTurnosDesdeNube(),
-                    cargarTablaDisponibilidad()
-                ]);
-            }
-        )
-        .subscribe((status) => {
-            console.log('📶 Estado suscripción turnos:', status);
-        });
-}
-
-function actualizarBarberoIndividual(barberoNuevo) {
-    const index = barberos.findIndex(b => b.id === barberoNuevo.id);
-    if (index !== -1) {
-        barberos[index] = {
-            ...barberos[index],
-            nombre: barberoNuevo.nombre || barberos[index].nombre,
-            especialidad: barberoNuevo.especialidad || barberos[index].especialidad,
-            disponible: barberoNuevo.activo !== false,
-            telefono: barberoNuevo.telefono || barberos[index].telefono,
-            email: barberoNuevo.email || barberos[index].email,
-            iniciales: barberoNuevo.nombre ? barberoNuevo.nombre.charAt(0).toUpperCase() : "B"
-        };
-        
-        actualizarBarberoEnUI(barberos[index]);
-        actualizarSelectBarberos();
-        actualizarContadorDisponibles();
-        
-        console.log("✅ Barbero actualizado en tiempo real:", barberos[index].nombre);
-    }
-}
-
-function actualizarBarberoEnUI(barbero) {
-    const barberoCards = document.querySelectorAll('.barbero-card');
-    
-    barberoCards.forEach(card => {
-        const nombreElement = card.querySelector('.barbero-nombre');
-        if (nombreElement && nombreElement.textContent === barbero.nombre) {
-            const estadoElement = card.querySelector('.estado');
-            if (estadoElement) {
-                estadoElement.textContent = barbero.disponible ? 'DISPONIBLE' : 'NO DISPONIBLE';
-                estadoElement.className = barbero.disponible ? 'estado estado-disponible' : 'estado estado-no-disponible';
-            }
-            
-            card.className = `barbero-card ${barbero.disponible ? 'barbero-disponible' : 'barbero-no-disponible'}`;
-        }
+    iniciarRealtimeDenis(_supabase, ['denis_senal_reservas'], async () => {
+        await cargarBarberosDesdeNube();
+        await Promise.all([cargarTurnosDesdeNube(), cargarTablaDisponibilidad(), cargarHorarios()]);
     });
 }
 
@@ -1133,13 +960,13 @@ function cargarSelectBarberos() {
     
     const valorActual = select.value;
     
-    select.innerHTML = '<option value="">Selecciona un barbero</option>';
+    select.innerHTML = '<option value="">Elegí un profesional</option>';
     
     barberos.forEach(b => {
         if (b.disponible) {
             const option = document.createElement('option');
             option.value = b.id;
-            option.textContent = `${b.nombre} - ${b.especialidad}`;
+            option.textContent = `${b.nombre} · ${b.tipo}`;
             option.dataset.disponible = b.disponible;
             select.appendChild(option);
         }
@@ -1148,6 +975,7 @@ function cargarSelectBarberos() {
     if (valorActual && [...select.options].some(opt => opt.value === valorActual)) {
         select.value = valorActual;
     }
+    cargarCheckboxServicios();
 }
 
 function inicializarFecha() {
@@ -1155,68 +983,17 @@ function inicializarFecha() {
     if (!input) return;
     
     const hoy = new Date();
-    const hoyFormateado = hoy.toISOString().split('T')[0];
+    const hoyFormateado = fechaLocalAgenda(hoy);
     
     input.value = hoyFormateado;
     input.min = hoyFormateado;
     
     const maxDate = new Date();
     maxDate.setDate(maxDate.getDate() + 30);
-    const maxDateStr = maxDate.toISOString().split('T')[0];
+    const maxDateStr = fechaLocalAgenda(maxDate);
     input.max = maxDateStr;
     
     console.log("📅 Fecha inicializada. Hoy:", hoyFormateado);
-}
-
-async function enviarNotificacionWhatsapp(reserva) {
-    const TELEFONO_DUEÑO = "5959811234567";
-    const API_KEY = "TU_API_KEY_AQUI";
-    
-    console.log("📱 Preparando notificación WhatsApp al barbero...");
-    
-    if (!reserva.cliente || !reserva.fecha || !reserva.hora || !reserva.barbero_nombre || !reserva.telefono) {
-        console.error("❌ Datos incompletos para la notificación WhatsApp");
-        return;
-    }
-    
-    const [anio, mes, dia] = reserva.fecha.split('-').map(Number);
-    const fechaObj = new Date(anio, mes - 1, dia);
-    const fechaFormateada = fechaObj.toLocaleDateString('es-PY', {
-        weekday: 'long',
-        day: 'numeric',
-        month: 'long'
-    });
-    
-    const serviciosTexto = reserva.servicios && Array.isArray(reserva.servicios) 
-        ? reserva.servicios.map(s => s.nombre).join(', ')
-        : 'No especificados';
-    
-    const mensaje = `💈 *¡NUEVA RESERVA CONFIRMADA!* 💈%0A%0A` +
-                    `👤 *Cliente:* ${reserva.cliente}%0A` +
-                    `📅 *Fecha:* ${fechaFormateada}%0A` +
-                    `⏰ *Hora:* ${reserva.hora} hs%0A` +
-                    `✂️ *Barbero:* ${reserva.barbero_nombre}%0A` +
-                    `📞 *Teléfono:* ${reserva.telefono}%0A` +
-                    `💰 *Total:* ${reserva.precio_total ? reserva.precio_total.toLocaleString('es-PY') + ' Gs' : 'No especificado'}%0A%0A` +
-                    `📋 *Servicios:* ${serviciosTexto}`;
-    
-    const url = `https://api.callmebot.com/whatsapp.php?phone=${TELEFONO_DUEÑO}&text=${mensaje}&apikey=${API_KEY}`;
-    
-    try {
-        console.log("🚀 Enviando notificación WhatsApp...");
-        
-        fetch(url, { 
-            method: 'GET',
-            mode: 'no-cors'
-        }).then(() => {
-            console.log("✅ Notificación WhatsApp enviada exitosamente al barbero");
-        }).catch(error => {
-            console.warn("⚠️ Advertencia al enviar WhatsApp:", error);
-        });
-        
-    } catch (error) {
-        console.error("❌ Error enviando notificación WhatsApp:", error);
-    }
 }
 
 function renderizarTurnos() {
@@ -1242,7 +1019,7 @@ function renderizarTurnos() {
         container.innerHTML = `
             <div class="sin-turnos">
                 <i class="fas fa-calendar-times"></i>
-                <p>${mensaje}</p>
+                <p>${escaparPublicoDenis(mensaje)}</p>
             </div>
         `;
         return;
@@ -1270,22 +1047,22 @@ function renderizarTurnos() {
         <div class="turno-card ${clasePasado}">
             <div class="turno-info">
                 ${esPasado ? '<div class="turno-pasado-badge"><i class="fas fa-history"></i> PASADO</div>' : ''}
-                <div class="turno-cliente">${turno.cliente}</div>
+                <div class="turno-cliente">${escaparPublicoDenis(turno.cliente)}</div>
                 <div class="turno-detalle">
-                    <i class="fas fa-user"></i> ${turno.barbero_nombre}
+                    <i class="fas fa-user"></i> ${escaparPublicoDenis(turno.barbero_nombre)}
                 </div>
                 <div class="turno-detalle">
                     <i class="fas fa-calendar"></i> ${formatearFecha(turno.fecha)}
                 </div>
                 <div class="turno-detalle">
-                    <i class="fas fa-clock"></i> ${turno.hora} hs
+                    <i class="fas fa-clock"></i> ${escaparPublicoDenis(turno.hora)} hs
                 </div>
                 <div class="turno-detalle">
-                    <i class="fas fa-phone"></i> ${turno.telefono}
+                    <i class="fas fa-phone"></i> ${escaparPublicoDenis(turno.telefono)}
                 </div>
                 <div class="turno-detalle">
                     <i class="fas fa-scissors"></i> ${Array.isArray(turno.servicios) ? 
-                        turno.servicios.map(s => s.nombre).join(' + ') : 
+                        turno.servicios.map(s => escaparPublicoDenis(s.nombre)).join(' + ') : 
                         'Servicios'}
                 </div>
                 <div class="turno-detalle">
@@ -1302,7 +1079,6 @@ function renderizarTurnos() {
 
 function mostrarInfoTelefono() {
     const telefonoGuardado = obtenerTelefono();
-    console.log("ℹ️ Mostrando info para teléfono:", telefonoGuardado);
     
     const infoDiv = document.getElementById('info-telefono');
     const telefonoSpan = document.getElementById('telefono-actual');
@@ -1339,10 +1115,15 @@ window.cancelarTurnoNube = async function(id) {
     }
     
     try {
-        const { error } = await _supabase
-            .from('turnos')
-            .delete()
-            .eq('id', id);
+        const telefono = obtenerTelefono();
+        if (!telefono) { mostrarMensaje('Ingresá tu teléfono primero', 'error'); return; }
+        const { data, error } = await _supabase
+            .rpc('denis_cancelar_turno', {p_id: id, p_telefono: telefono});
+        if (!error && data !== true) {
+            mostrarMensaje('No se pudo cancelar: turno no encontrado, pasado o completado.', 'error');
+            await cargarTurnosDesdeNube();
+            return;
+        }
 
         if (error) {
             console.error("❌ Error al eliminar turno:", error);
@@ -1350,7 +1131,7 @@ window.cancelarTurnoNube = async function(id) {
         } else {
             mostrarMensaje("✅ Turno eliminado exitosamente", "exito");
             await limpiarCacheTurnos();
-            await cargarTablaDisponibilidad();
+            await Promise.all([cargarTurnosDesdeNube(), cargarTablaDisponibilidad(), cargarHorarios()]);
         }
     } catch (error) {
         console.error("❌ Error en cancelarTurnoNube:", error);
@@ -1368,7 +1149,7 @@ function renderizarBarberos() {
         container.innerHTML = `
             <div class="sin-turnos">
                 <i class="fas fa-user-slash"></i>
-                <p>No hay barberos registrados</p>
+                <p>No hay profesionales registrados</p>
             </div>
         `;
         return;
@@ -1383,11 +1164,12 @@ function renderizarBarberos() {
         return `
         <div class="barbero-card ${cardClase}">
             <div class="barbero-header">
-                <div class="barbero-nombre">${b.nombre}</div>
+                ${DenisFotos.identidad(b.fotoVersion, `<div class="barbero-nombre">${escaparPublicoDenis(b.nombre)}<small class="denis-tipo-turno">${escaparPublicoDenis(b.tipo)}</small></div>`)}
                 <div class="estado ${estadoClase}">${estadoTexto}</div>
             </div>
         </div>
     `}).join('');
+    void DenisFotos.pintarTarjetas(_supabase, container);
 }
 
 function actualizarContadorDisponibles() {
@@ -1401,38 +1183,42 @@ function actualizarContadorDisponibles() {
 
 function cargarCheckboxServicios() {
     const container = document.getElementById('servicios-container');
-    if (!container) return;
-    
+    const select = document.getElementById('barbero');
+    if (!container || !select) return;
+
+    const barbero = barberos.find(b => String(b.id) === select.value);
+    const servicios = barbero?.servicios || [];
+    const seleccionados = new Set(serviciosSeleccionados.map(s => s.id));
+    serviciosSeleccionados = servicios.filter(s => seleccionados.has(s.id));
+    actualizarTotalPrecio();
+
+    // Conserva el foco si Realtime volvió a recibir las mismas tarifas.
+    const firma = JSON.stringify(servicios);
+    if (container.dataset.tarifas === firma) return;
+    container.dataset.tarifas = firma;
+
+    if (!servicios.length) {
+        container.textContent = barbero ? 'Precios no disponibles. Vuelve a intentarlo.' : 'Elegí un profesional para ver sus precios.';
+        return;
+    }
+
     container.innerHTML = servicios.map(s => `
         <div class="checkbox-servicio">
             <label class="checkbox-label">
-                <input type="checkbox" value="${s.id}" 
-                       data-nombre="${s.nombre}" 
-                       data-precio="${s.precio}">
+                <input type="checkbox" value="${s.id}" ${seleccionados.has(s.id) ? 'checked' : ''}>
                 <span class="checkbox-custom"></span>
                 <span class="checkbox-text">
-                    ${s.nombre} 
-                    <strong>${formatearPrecio(s.precio)}</strong>
+                    ${escaparPublicoDenis(s.nombre)} <strong>${formatearPrecio(s.precio)}</strong>
                 </span>
             </label>
         </div>
     `).join('');
 
-    container.querySelectorAll('input[type="checkbox"]').forEach(input => {
-        input.addEventListener('change', function() {
-            const id = parseInt(this.value);
-            const servicio = {
-                id,
-                nombre: this.dataset.nombre,
-                precio: parseInt(this.dataset.precio)
-            };
-            
-            if (this.checked) {
-                serviciosSeleccionados.push(servicio);
-            } else {
-                serviciosSeleccionados = serviciosSeleccionados.filter(s => s.id !== id);
-            }
-            
+    const inputs = [...container.querySelectorAll('input[type="checkbox"]')];
+    inputs.forEach(input => {
+        input.addEventListener('change', () => {
+            const ids = new Set(inputs.filter(campo => campo.checked).map(campo => Number(campo.value)));
+            serviciosSeleccionados = servicios.filter(s => ids.has(s.id));
             actualizarTotalPrecio();
         });
     });
@@ -1440,12 +1226,12 @@ function cargarCheckboxServicios() {
 
 function actualizarTotalPrecio() {
     const el = document.getElementById('total-precio');
+    if (!el) return;
+
+    const haySeleccion = serviciosSeleccionados.length > 0;
     const total = serviciosSeleccionados.reduce((acc, s) => acc + s.precio, 0);
-    
-    if (el) {
-        el.textContent = total > 0 ? `Total: ${formatearPrecio(total)}` : '';
-        el.classList.toggle('mostrar', total > 0);
-    }
+    el.textContent = haySeleccion ? `Total: ${formatearPrecio(total)}` : '';
+    el.classList.toggle('mostrar', haySeleccion);
 }
 
 function formatearPrecio(p) { 
@@ -1467,12 +1253,8 @@ function limpiarFormulario() {
     document.getElementById('barbero').selectedIndex = 0;
     document.getElementById('hora').selectedIndex = 0;
     
-    document.querySelectorAll('#servicios-container input[type="checkbox"]').forEach(cb => {
-        cb.checked = false;
-    });
-    
     serviciosSeleccionados = [];
-    actualizarTotalPrecio();
+    cargarCheckboxServicios();
 }
 
 function mostrarMensaje(texto, tipo) {
@@ -1514,17 +1296,6 @@ function configurarEventos() {
         });
     }
     
-    const menuToggle = document.querySelector('.menu-mobile-toggle');
-    const navMobile = document.querySelector('.nav-mobile');
-    if (menuToggle && navMobile) {
-        menuToggle.addEventListener('click', () => {
-            navMobile.classList.toggle('active');
-            menuToggle.innerHTML = navMobile.classList.contains('active') ? 
-                '<i class="fas fa-times"></i>' : 
-                '<i class="fas fa-bars"></i>';
-        });
-    }
-    
     const telefonoInput = document.getElementById('telefono');
     if (telefonoInput) {
         let debounceTimer;
@@ -1550,11 +1321,15 @@ function configurarEventos() {
                 mostrarMensaje('Por favor, ingresa un teléfono válido (mínimo 6 dígitos)', 'error');
                 return;
             }
-            console.log("🔍 Buscando manualmente turnos para:", telefono);
             await cargarTurnosDesdeNube();
         });
     }
     
+    document.getElementById('barbero')?.addEventListener('change', () => {
+        cargarCheckboxServicios();
+        cargarHorarios();
+    });
+
     const fechaInput = document.getElementById('fecha');
     if (fechaInput) {
         fechaInput.addEventListener('change', function() {
@@ -1588,13 +1363,42 @@ function agregarDebugConsole() {
     }
 }
 
-window.addEventListener('beforeunload', function() {
-    if (canalBarberos) {
-        _supabase.removeChannel(canalBarberos);
-    }
-    if (canalTurnos) {
-        _supabase.removeChannel(canalTurnos);
-    }
-});
-
 console.log("✅ script.js cargado correctamente con NUEVOS HORARIOS: 11:30 DISPONIBLE, DESCANSO 12:00-12:30, ÚLTIMO TURNO 19:00");
+
+// Fase 1: agrupar eventos y volver a consultar después de reconectar.
+function iniciarRealtimeDenis(cliente, tablas, refrescar) {
+    let timer, ejecutando = false, pendiente = false, cerrado = false;
+    const programar = () => {
+        if (cerrado) return;
+        pendiente = true;
+        clearTimeout(timer);
+        timer = setTimeout(procesar, 180);
+    };
+    async function procesar() {
+        if (cerrado || ejecutando || !pendiente) return;
+        pendiente = false;
+        ejecutando = true;
+        try { await refrescar(); }
+        catch (error) { console.error('Error de sincronización:', error); }
+        finally { ejecutando = false; if (pendiente) programar(); }
+    }
+    let canal = cliente.channel('denis-' + location.pathname);
+    for (const tabla of tablas) {
+        canal = canal.on('postgres_changes', { event: '*', schema: 'public', table: tabla }, programar);
+    }
+    canal.subscribe(estado => {
+        console.log('Realtime Denis:', estado);
+        if (estado === 'SUBSCRIBED') programar();
+    });
+    window.addEventListener('focus', programar);
+    window.addEventListener('online', programar);
+    window.addEventListener('pagehide', evento => {
+        if (evento.persisted) return;
+        cerrado = true;
+        clearTimeout(timer);
+        window.removeEventListener('focus', programar);
+        window.removeEventListener('online', programar);
+        cliente.removeChannel(canal);
+    });
+    return canal;
+}

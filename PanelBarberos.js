@@ -5,16 +5,26 @@ const db = window.db;
 
 
 // Variables de estado global
+let denisBarberoId = null;
 let turnosReservados = [];
 let barberos = [];
 let mapaCalificacionesClientes = {}; // Mapa: teléfono -> calificación
 
 // 2. INICIALIZACIÓN
-document.addEventListener('DOMContentLoaded', function() {
+document.addEventListener('DOMContentLoaded', async function() {
+    const acceso = await window.denisGuard;
+    if (!acceso) return;
+    denisBarberoId = acceso.barbero.id;
     console.log("Inicializando panel de barberos...");
     
     // Cargar datos iniciales
-    cargarDatosIniciales();
+    await cargarDatosIniciales();
+    iniciarRealtimeDenis(db, ['denis_senal_reservas'], async () => {
+        const actual = await window.denisRevalidar();
+        if (!actual) return;
+        if (String(actual.barbero.id) !== String(denisBarberoId)) { location.reload(); return; }
+        await cargarDatosIniciales();
+    });
     
     // Configurar eventos
     configurarEventos();
@@ -29,7 +39,7 @@ async function cargarDatosIniciales() {
         await cargarBarberos();
         
         // Cargar turnos después
-        await cargarTurnos();
+        await Promise.all([cargarTurnos(), cargarBloqueosMiAgenda()]);
         
         console.log("Datos cargados exitosamente");
         
@@ -39,12 +49,19 @@ async function cargarDatosIniciales() {
     }
 }
 
+function escaparTextoPanel(valor) {
+    return String(valor ?? '').replace(/[&<>"']/g, caracter => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+    })[caracter]);
+}
+
 // 4. CARGAR BARBEROS
 async function cargarBarberos() {
     try {
         const { data: barberosDB, error } = await db
             .from('barberos')
             .select('*')
+            .eq('id', denisBarberoId)
             .order('nombre', { ascending: true });
         
         if (error) {
@@ -64,6 +81,7 @@ function actualizarSelectBarberos() {
     const select = document.getElementById('filtro-barbero-panel');
     if (!select) return;
     
+    const valorActual = String(denisBarberoId);
     // Limpiar opciones excepto la primera
     while (select.options.length > 1) {
         select.remove(1);
@@ -71,13 +89,15 @@ function actualizarSelectBarberos() {
     
     // Añadir barberos
     barberos.forEach(barbero => {
-        if (barbero.activo !== false) {
+        if (barbero.activo !== false || barbero.archivado_at) {
             const option = document.createElement('option');
             option.value = barbero.id;
-            option.textContent = barbero.nombre;
+            option.textContent = barbero.nombre + (barbero.archivado_at ? " (Archivado)" : "");
             select.appendChild(option);
         }
     });
+    if ([...select.options].some(opt => opt.value === valorActual)) select.value = valorActual;
+    select.disabled = true;
 }
 
 // 5. CARGAR TURNOS Y CALIFICACIONES DE CLIENTES
@@ -86,6 +106,7 @@ async function cargarTurnos() {
         const { data, error } = await db
             .from('turnos')
             .select('*')
+            .eq('barbero_id', denisBarberoId)
             .order('fecha', { ascending: true })
             .order('hora', { ascending: true });
 
@@ -228,9 +249,9 @@ function renderizarTurnos() {
             <div class="turno-card">
                 <div class="turno-header" style="display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px;">
                     <div>
-                        <h3 style="margin: 0 0 5px 0; color: #333; font-size: 1.1rem;">${turno.cliente || 'Cliente'}</h3>
+                        <h3 style="margin: 0 0 5px 0; color: #333; font-size: 1.1rem;">${escaparTextoPanel(turno.cliente || 'Cliente')}</h3>
                         <p style="margin: 0; color: #666; font-size: 0.9rem;">
-                            <i class="fas fa-phone" style="margin-right: 5px;"></i>${turno.telefono || 'No registrado'}
+                            <i class="fas fa-phone" style="margin-right: 5px;"></i>${escaparTextoPanel(turno.telefono || 'No registrado')}
                             ${mapaCalificacionesClientes[turno.telefono] ? 
                                 `<span style="margin-left: 10px; font-size: 0.8rem; color: #ffc107;">
                                     <i class="fas fa-star"></i> Cliente: ${mapaCalificacionesClientes[turno.telefono]}/5
@@ -244,10 +265,10 @@ function renderizarTurnos() {
                 </div>
                 
                 <div class="turno-info" style="font-size: 0.9rem; color: #555;">
-                    <p style="margin: 5px 0;"><strong>Barbero:</strong> ${barberoNombre}</p>
-                    <p style="margin: 5px 0;"><strong>Servicios:</strong> ${servicios}</p>
+                    <p style="margin: 5px 0;"><strong>Barbero:</strong> ${escaparTextoPanel(barberoNombre)}</p>
+                    <p style="margin: 5px 0;"><strong>Servicios:</strong> ${escaparTextoPanel(servicios)}</p>
                     <p style="margin: 5px 0;"><strong>Fecha:</strong> ${formatearFecha(turno.fecha)}</p>
-                    <p style="margin: 5px 0;"><strong>Hora:</strong> ${turno.hora} hs</p>
+                    <p style="margin: 5px 0;"><strong>Hora:</strong> ${escaparTextoPanel(turno.hora)} hs</p>
                     <p style="margin: 5px 0;"><strong>Precio:</strong> ${(turno.precio_total || 0).toLocaleString('es-PY')} Gs</p>
                 </div>
                 
@@ -282,7 +303,7 @@ function generarHTMLCalificacion(turno, calificacion) {
             return `
                 <div style="display: flex; align-items: center; justify-content: space-between;">
                     <span class="sin-calificar">Sin calificar</span>
-                    <button onclick="mostrarModalCalificar(${id}, '${telefono || ''}', 0)" 
+                    <button onclick="mostrarModalCalificar(${id}, 0)" 
                             class="btn-calificar">
                         <i class="fas fa-star"></i> Calificar
                     </button>
@@ -320,7 +341,7 @@ function generarHTMLCalificacion(turno, calificacion) {
                 }
             </div>
             ${completado ? `
-                <button onclick="mostrarModalCalificar(${id}, '${telefono || ''}', ${calificacion})" 
+                <button onclick="mostrarModalCalificar(${id}, ${calificacion})" 
                         class="btn-calificar">
                     <i class="fas fa-edit"></i> ${esCalificacionCliente ? 'Calificar' : 'Cambiar'}
                 </button>
@@ -330,7 +351,8 @@ function generarHTMLCalificacion(turno, calificacion) {
 }
 
 // 8. MODAL DE CALIFICACIÓN
-function mostrarModalCalificar(turnoId, telefono, calificacionActual = 0) {
+function mostrarModalCalificar(turnoId, calificacionActual = 0) {
+    const telefono = turnosReservados.find(turno => turno.id === turnoId)?.telefono;
     const telefonoTexto = telefono ? telefono : 'No registrado';
     
     // Obtener calificación del cliente si existe
@@ -384,7 +406,7 @@ function mostrarModalCalificar(turnoId, telefono, calificacionActual = 0) {
                 <div class="modal-body" style="padding: 20px;">
                     <p style="margin-bottom: 10px; color: #666;">Teléfono del cliente:</p>
                     <p style="margin-bottom: 20px; font-weight: 600; background: #f8f9fa; padding: 10px; border-radius: 5px; word-break: break-all;">
-                        ${telefonoTexto}
+                        ${escaparTextoPanel(telefonoTexto)}
                     </p>
                     
                     ${tieneCalificacionCliente ? `
@@ -548,37 +570,12 @@ async function guardarCalificacion(turnoId) {
             return;
         }
 
-        console.log("Guardando calificación:", calificacion, "para cliente:", telefono);
 
-        // 1️⃣ Guardar calificación en TURNOS (para este turno específico)
-        const { error: errorTurno } = await db
-            .from('turnos')
-            .update({ 
-                calificacion: calificacion
-            })
-            .eq('id', turnoId);
-
-        if (errorTurno) {
-            console.error("Error al guardar en turnos:", errorTurno);
-            throw new Error(`Error en turnos: ${errorTurno.message}`);
-        }
-
-        // 2️⃣ Guardar/Actualizar calificación del CLIENTE (para todos sus turnos)
-        const { error: errorCliente } = await db
-            .from('clientes_calificaciones')
-            .upsert({
-                telefono_cliente: telefono,
-                calificacion: calificacion,
-                fecha_ultima_calificacion: new Date().toISOString(),
-                updated_at: new Date().toISOString()
-            }, {
-                onConflict: 'telefono_cliente'
-            });
-
-        if (errorCliente) {
-            console.error("Error al guardar calificación del cliente:", errorCliente);
-            // No lanzamos error, porque al menos se guardó en el turno
-        }
+        const { error } = await db.rpc('denis_calificar_turno_panel', {
+            p_id: turnoId,
+            p_calificacion: calificacion
+        });
+        if (error) throw error;
 
         // 3️⃣ Actualizar estado local
         if (turno) {
@@ -616,6 +613,7 @@ async function guardarCalificacion(turnoId) {
 
 // 10. MARCAR COMO COMPLETADO
 async function marcarCompletado(id) {
+    if (!turnosReservados.some(t => String(t.id) === String(id))) return;
     if (!confirm("¿Marcar este turno como completado?")) {
         return;
     }
@@ -624,7 +622,7 @@ async function marcarCompletado(id) {
         const { error } = await db
             .from('turnos')
             .update({ completado: true })
-            .eq('id', id);
+            .eq('id', id).eq('barbero_id', denisBarberoId).select('id').single();
 
         if (error) {
             console.error("Error al completar turno:", error);
@@ -665,7 +663,7 @@ function configurarEventos() {
         limpiarBtn.addEventListener('click', () => {
             filtros.forEach(id => {
                 const el = document.getElementById(id);
-                if (el) el.value = '';
+                if (el && id !== 'filtro-barbero-panel') el.value = '';
             });
             renderizarTurnos();
         });
@@ -739,6 +737,103 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         // Redirigir al login
-        window.location.href = 'login.html';
+        window.location.href = 'login.html?rol=barbero';
     });
 });
+
+// Fase 1: agrupar eventos y volver a consultar después de reconectar.
+function iniciarRealtimeDenis(cliente, tablas, refrescar) {
+    let timer, ejecutando = false, pendiente = false, cerrado = false;
+    const programar = () => {
+        if (cerrado) return;
+        pendiente = true;
+        clearTimeout(timer);
+        timer = setTimeout(procesar, 180);
+    };
+    async function procesar() {
+        if (cerrado || ejecutando || !pendiente) return;
+        pendiente = false;
+        ejecutando = true;
+        try { await refrescar(); }
+        catch (error) { console.error('Error de sincronización:', error); }
+        finally { ejecutando = false; if (pendiente) programar(); }
+    }
+    let canal = cliente.channel('denis-' + location.pathname);
+    for (const tabla of tablas) {
+        canal = canal.on('postgres_changes', { event: '*', schema: 'public', table: tabla }, programar);
+    }
+    canal.subscribe(estado => {
+        console.log('Realtime Denis:', estado);
+        if (estado === 'SUBSCRIBED') programar();
+    });
+    window.addEventListener('focus', programar);
+    window.addEventListener('online', programar);
+    window.addEventListener('pagehide', evento => {
+        if (evento.persisted) return;
+        cerrado = true;
+        clearTimeout(timer);
+        window.removeEventListener('focus', programar);
+        window.removeEventListener('online', programar);
+        cliente.removeChannel(canal);
+    });
+    return canal;
+}
+
+async function cargarBloqueosMiAgenda() {
+    let agenda = document.getElementById('denis-mi-agenda');
+    if (!agenda) {
+        agenda = document.createElement('section');
+        agenda.id = 'denis-mi-agenda';
+        agenda.className = 'filtros-section agenda-mi-panel';
+        agenda.innerHTML = '<h2>Bloqueos de mi agenda</h2><div data-bloqueos aria-live="polite"></div>';
+        document.getElementById('turnos-panel-container').closest('section').before(agenda);
+    }
+    const lista = agenda.querySelector('[data-bloqueos]');
+    try {
+        const {data, error} = await db.rpc('denis_listar_bloqueos', {p_barbero: denisBarberoId});
+        if (error) throw error;
+        if (data.length === 0) {
+            lista.innerHTML = '<p class="agenda-vacio">No tenés bloqueos programados.</p>';
+            return;
+        }
+
+        const fragmento = document.createElement('ul');
+        fragmento.className = 'agenda-lista';
+        for (const bloqueo of data) {
+            const fila = document.createElement('li');
+            fila.className = 'agenda-tarjeta';
+            const fechas = document.createElement('p');
+            fechas.className = 'agenda-tarjeta-fecha';
+            const horario = document.createElement('p');
+            horario.className = 'agenda-tarjeta-horario';
+            const desde = bloqueo.desde.slice(0, 10);
+            const hasta = bloqueo.hasta.slice(0, 10);
+            const hInicio = bloqueo.desde.slice(11, 16);
+            const hFin = bloqueo.hasta.slice(11, 16);
+            fechas.textContent = formatearFecha(desde);
+            horario.textContent = `${hInicio} a ${hFin}`;
+            if (hInicio === '00:00' && hFin === '00:00') {
+                const ultimo = new Date(hasta + 'T00:00:00Z');
+                ultimo.setUTCDate(ultimo.getUTCDate() - 1);
+                const fin = ultimo.toISOString().slice(0, 10);
+                horario.textContent = 'Día completo';
+                if (desde !== fin) {
+                    fechas.append(' al ' + formatearFecha(fin));
+                    horario.textContent = 'Varios días completos';
+                }
+            }
+            fila.append(fechas, horario);
+            if (bloqueo.motivo) {
+                const nota = document.createElement('p');
+                nota.className = 'agenda-tarjeta-nota';
+                nota.textContent = bloqueo.motivo;
+                fila.append(nota);
+            }
+            fragmento.append(fila);
+        }
+        lista.replaceChildren(fragmento);
+    } catch (error) {
+        lista.innerHTML = '<p class="agenda-vacio">No se pudieron cargar los bloqueos de tu agenda.</p>';
+        console.error('Error al cargar bloqueos:', error);
+    }
+}

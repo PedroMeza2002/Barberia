@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     
     <!-- 🔐 EVITAR CACHÉ EN PÁGINAS PROTEGIDAS -->
@@ -10,7 +11,9 @@
     <meta http-equiv="Expires" content="0">
     
     <title>Denis Barber Shop - Panel de Barberos</title>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="style.css?v=20261212">
+    <link rel="stylesheet" href="agenda-ui.css?v=20261212">
+    <link rel="stylesheet" href="denis-nav.css?v=20261212">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -122,11 +125,7 @@
         }
     </style>
 </head>
-<body>
-    <!-- Menú móvil -->
-    <div class="menu-mobile-toggle">
-        <i class="fas fa-bars"></i>
-    </div>
+<body style="visibility:hidden">
 
     <header>
         <div class="container">
@@ -134,13 +133,16 @@
                 <img src="logo.png" alt="Denis Barber Shop Logo" class="logo-img">
                 <h1>Denis Barber Shop - Panel Barberos</h1>
             </div>
-            <nav class="nav-desktop">
+            <nav class="nav-desktop denis-nav-movil" id="denis-menu" aria-label="Navegación principal">
                 <ul>
                     <li><a href="index.html">Inicio</a></li>
-                    <li><a href="admin.html">Panel Admin</a></li>
+
                     <li><a href="PanelBarberos.html" class="active">Panel Barberos</a></li>
                 </ul>
             </nav>
+            <button class="denis-menu-button" type="button" data-denis-menu aria-controls="denis-menu" aria-expanded="false" aria-label="Abrir menú">
+                <span data-denis-menu-icon aria-hidden="true">☰</span>
+            </button>
             <button id="logoutBtn" style="
   background: #dc3545;
   color: white;
@@ -158,8 +160,8 @@
 
     <main class="container">
         <section class="hero">
-            <h2>Panel de Barberos</h2>
-            <p>Gestiona tus reservas y califica a los clientes</p>
+            <h2 id="denis-saludo">Panel de Barberos</h2>
+            <p>Bienvenido a tu panel de trabajo. Gestioná tus reservas y calificá a tus clientes.</p>
         </section>
 
         <!-- Filtros para el panel de barberos -->
@@ -172,8 +174,8 @@
                 </div>
                 <div class="filtro-group">
                     <label for="filtro-barbero-panel">Barbero:</label>
-                    <select id="filtro-barbero-panel">
-                        <option value="">Todos los barberos</option>
+                    <select id="filtro-barbero-panel" disabled>
+                        <option value="">Mi agenda</option>
                         <!-- Los barberos se cargarán aquí -->
                     </select>
                 </div>
@@ -216,8 +218,11 @@
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabaseClient.js"></script>
-    <script src="authGuard.js"></script>
-    <script src="PanelBarberos.js"></script>
+    <script src="denis-config.js?v=20261212"></script>
+    <script src="supabaseClient.js?v=20261212"></script>
+    <script src="denisAcceso.js?v=20261212"></script>
+    <script src="authGuard.js?v=20261212"></script>
+    <script src="PanelBarberos.js?v=20261212"></script>
+    <script src="denis-nav.js?v=20261212" defer></script>
 </body>
 </html>

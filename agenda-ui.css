@@ -1,0 +1,564 @@
+/* Agenda de Denis. Los estilos de los paneles existentes siguen acotados a su página. */
+:is(#denis-dialog-agenda, .denis-dialogo),
+#denis-mi-agenda {
+    --agenda-texto: #25221c;
+    --agenda-suave: #5b5448;
+    --agenda-fondo: #fbf8f1;
+    --agenda-borde: #ded6c7;
+    --agenda-oro: #d9ad42;
+    --agenda-foco: #865600;
+    color: var(--agenda-texto);
+}
+
+:is(#denis-dialog-agenda, .denis-dialogo) {
+    position: fixed;
+    inset: 0;
+    width: min(var(--agenda-ancho, 920px), calc(100% - 32px));
+    max-height: calc(100vh - 32px);
+    max-height: calc(100dvh - 32px);
+    margin: auto;
+    padding: 0;
+    border: 1px solid var(--agenda-borde);
+    border-radius: 20px;
+    background: var(--agenda-fondo);
+    box-shadow: 0 24px 80px #17120d55;
+    overflow: hidden;
+}
+
+:is(#denis-dialog-agenda, .denis-dialogo)[open] {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+}
+
+:is(#denis-dialog-agenda, .denis-dialogo)::backdrop {
+    background: rgb(25 21 17 / 58%);
+}
+
+:is(#denis-dialog-agenda, .denis-dialogo) [hidden] {
+    display: none !important;
+}
+
+.agenda-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 14px 22px;
+    border-bottom: 2px solid var(--agenda-oro);
+    background: #25221c;
+    color: #fff;
+}
+
+.agenda-cabecera h3 {
+    min-width: 0;
+    margin: 0;
+    font-size: clamp(1.3rem, 1rem + 1vw, 1.75rem);
+    line-height: 1.2;
+    overflow-wrap: anywhere;
+}
+
+.agenda-cerrar {
+    display: grid;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    place-items: center;
+    border: 1px solid #80786a;
+    border-radius: 12px;
+    background: transparent;
+    color: #fff;
+    font: 400 1.9rem/1 sans-serif;
+    cursor: pointer;
+}
+
+.agenda-contenido {
+    display: grid;
+    grid-template-columns: minmax(0, 1.22fr) minmax(0, 1fr);
+    align-items: start;
+    gap: 16px;
+    min-height: 0;
+    padding: 18px;
+    overflow: auto;
+    overscroll-behavior: contain;
+}
+
+.agenda-panel {
+    min-width: 0;
+    margin: 0;
+    padding: 18px;
+    border: 1px solid var(--agenda-borde);
+    border-radius: 15px;
+    background: #fff;
+}
+
+.agenda-panel h4 {
+    margin: 0;
+    color: var(--agenda-texto);
+    font-size: 1.125rem;
+    line-height: 1.3;
+}
+
+.agenda-formulario {
+    display: grid;
+    gap: 14px;
+}
+
+.agenda-tipos {
+    min-inline-size: 0;
+    border: 0;
+}
+
+.agenda-tipos legend,
+.agenda-campo label {
+    margin-bottom: 5px;
+    color: var(--agenda-texto);
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.agenda-opciones {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--agenda-borde);
+    border-radius: 12px;
+    background: var(--agenda-fondo);
+}
+
+.agenda-opcion {
+    position: relative;
+    display: block;
+    min-width: 0;
+}
+
+.agenda-opcion input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
+}
+
+.agenda-opcion span {
+    display: grid;
+    min-height: 44px;
+    padding: 4px 3px;
+    place-items: center;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: var(--agenda-suave);
+    font-size: .87rem;
+    font-weight: 600;
+    line-height: 1.18;
+    text-align: center;
+}
+
+.agenda-opcion input:checked + span {
+    border-color: #d8b450;
+    background: #f7e7b8;
+    color: #3e2b0b;
+}
+
+.agenda-campos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.agenda-fecha {
+    grid-column: 1 / -1;
+}
+
+.agenda-campo {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.agenda-campo input {
+    display: block;
+    appearance: none;
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    padding: 8px 10px;
+    border: 1px solid #ad9f88;
+    border-radius: 9px;
+    background: #fff;
+    color: var(--agenda-texto);
+    font: inherit;
+    font-size: max(16px, 1rem);
+    color-scheme: light;
+}
+
+.agenda-campo small,
+.agenda-campo label span {
+    color: var(--agenda-suave);
+    font-size: .84rem;
+    font-weight: 400;
+}
+
+.agenda-campo small {
+    margin-top: 4px;
+}
+
+.agenda-acciones-form,
+.agenda-acciones-tarjeta {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.agenda-boton {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 8px 14px;
+    border: 1px solid #ad9f88;
+    border-radius: 9px;
+    background: #fff;
+    color: var(--agenda-texto);
+    font: inherit;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.agenda-boton-guardar {
+    flex: 1 1 144px;
+    border-color: #bc8b23;
+    background: var(--agenda-oro);
+    color: #211707;
+}
+
+.agenda-boton-quitar {
+    color: #8b312a;
+}
+
+.agenda-boton:disabled,
+.agenda-cerrar:disabled {
+    opacity: .66;
+    cursor: wait;
+}
+
+.agenda-boton:hover:not(:disabled) {
+    box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.agenda-boton:focus-visible,
+.agenda-campo input:focus-visible,
+.agenda-opcion input:focus-visible + span,
+#barberos-admin-container .barbero-acciones button:focus-visible {
+    outline: 2px solid var(--agenda-foco, #865600);
+    outline-offset: 2px;
+}
+
+.agenda-cerrar:focus-visible {
+    outline: 2px solid #ffe3a3;
+    outline-offset: 2px;
+}
+
+.agenda-aviso {
+    padding: 9px 11px;
+    border-radius: 9px;
+    background: #edf6ee;
+    color: #24432e;
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+}
+
+.agenda-aviso:empty {
+    padding: 0;
+    margin-top: -14px;
+}
+
+.agenda-aviso[data-tipo="proceso"] {
+    background: var(--agenda-fondo);
+    color: var(--agenda-suave);
+}
+
+.agenda-aviso[data-tipo="error"] {
+    background: #fbecea;
+    color: #812921;
+}
+
+.agenda-aviso[data-tipo="aviso"] {
+    background: #fff4d6;
+    color: #593708;
+}
+
+.agenda-bloqueos h4 {
+    margin-bottom: 12px;
+}
+
+.agenda-vacio {
+    margin: 0;
+    padding: 15px;
+    border: 1px dashed #cebea3;
+    border-radius: 11px;
+    background: var(--agenda-fondo);
+    color: var(--agenda-suave);
+    font-size: .95rem;
+}
+
+.agenda-lista {
+    display: grid;
+    gap: 10px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.agenda-tarjeta {
+    min-width: 0;
+    padding: 12px;
+    border: 1px solid var(--agenda-borde);
+    border-inline-start: 3px solid #bd8c2f;
+    border-radius: 11px;
+    background: var(--agenda-fondo);
+    overflow-wrap: anywhere;
+}
+
+.agenda-tarjeta-fecha {
+    color: var(--agenda-texto);
+    font-size: .95rem;
+    font-weight: 700;
+}
+
+.agenda-tarjeta-horario,
+.agenda-tarjeta-nota {
+    color: var(--agenda-suave);
+    font-size: .9rem;
+}
+
+.agenda-tarjeta-nota,
+.agenda-acciones-tarjeta {
+    margin-top: 8px;
+}
+
+.agenda-mi-panel .agenda-lista {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 225px), 1fr));
+}
+
+#barberos-admin-container {
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+}
+
+#barberos-admin-container .barbero-card {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#barberos-admin-container .barbero-acciones {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    padding: 12px;
+}
+
+#barberos-admin-container .barbero-acciones button {
+    width: 100%;
+    min-height: 44px;
+    justify-content: center;
+    padding-inline: 6px;
+    line-height: 1.2;
+    white-space: normal;
+}
+
+#barberos-admin-container .agenda-abrir {
+    border: 1px solid #c09a3a;
+    background: #f8e8b9;
+    color: #3e2b0b;
+    font-weight: 700;
+}
+
+.tabla-disponibilidad-container {
+    overflow: hidden;
+}
+
+.tabla-disponibilidad-container > .tabla-scroll {
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+}
+
+.tabla-disponibilidad {
+    border-collapse: separate;
+    border-spacing: 0;
+}
+
+.tabla-disponibilidad th.col-horario {
+    inset-inline-start: 0;
+    z-index: 12;
+}
+
+@media (max-width: 700px) {
+    :is(#denis-dialog-agenda, .denis-dialogo) {
+        width: min(var(--agenda-ancho, 920px), calc(100% - 16px));
+        max-height: calc(100vh - 16px);
+        max-height: calc(100dvh - 16px);
+        border-radius: 15px;
+    }
+
+    .agenda-cabecera {
+        padding: 9px 13px;
+    }
+
+    .agenda-contenido {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 10px;
+        padding: 10px;
+    }
+
+    .agenda-panel {
+        padding: 12px;
+        border-radius: 12px;
+    }
+}
+
+@media (max-width: 768px) {
+    body:has(> header #logoutBtn):not(:has(> header .nav-mobile)) > .menu-mobile-toggle {
+        display: none;
+    }
+
+    body:has(> header #logoutBtn) > header {
+        padding-block: 10px;
+    }
+
+    body:has(> header #logoutBtn) > header .container {
+        gap: 8px;
+    }
+
+    body:has(> header #logoutBtn) > header .logo {
+        min-width: 0;
+    }
+
+    body:has(> header #logoutBtn) > header .logo h1 {
+        line-height: 1.2;
+    }
+
+    body:has(> header #logoutBtn) > header #logoutBtn {
+        flex: 0 0 auto;
+        min-height: 44px;
+    }
+}
+
+.denis-dialogo--cuenta {
+    --agenda-ancho: 530px;
+}
+
+.denis-dialogo--precios {
+    --agenda-ancho: 760px;
+}
+
+.agenda-contenido-unico {
+    grid-template-columns: minmax(0, 1fr);
+}
+
+.denis-ayuda {
+    color: var(--agenda-suave);
+    font-size: .95rem;
+}
+
+.denis-tarifas {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+    min-inline-size: 0;
+    border: 0;
+}
+
+.denis-tarifa label {
+    margin: 0;
+}
+
+.denis-tarifa small {
+    margin: 2px 0 8px;
+}
+
+.denis-importe {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: auto;
+}
+
+.denis-importe span {
+    flex: 0 0 auto;
+    color: var(--agenda-suave);
+    font-size: .9rem;
+    font-weight: 600;
+}
+
+.denis-mostrar-clave {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-height: 44px;
+    color: var(--agenda-texto);
+    font-size: .9rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.denis-mostrar-clave input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--agenda-foco);
+}
+
+@media (max-width: 620px) {
+    .denis-tarifas {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.denis-catalogo-cabecera {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-bottom: 16px;
+}
+
+.denis-catalogo-cabecera h2 {
+    margin-bottom: 0;
+}
+
+.denis-edicion-catalogo {
+    display: grid;
+    gap: 12px;
+    min-inline-size: 0;
+    border: 0;
+}
+
+.denis-servicio-opcion {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+}
+
+.denis-servicio-opcion input {
+    width: 18px;
+    height: 18px;
+    flex-shrink: 0;
+    accent-color: var(--agenda-foco);
+}
+
+.denis-servicio-opcion small,
+.denis-tipo-turno {
+    display: block;
+    font-size: .82em;
+    font-weight: 400;
+}
+
+.denis-tipo-turno {
+    opacity: .9;
+    overflow-wrap: anywhere;
+    text-transform: none;
+}

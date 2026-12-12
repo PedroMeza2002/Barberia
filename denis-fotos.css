@@ -1,0 +1,79 @@
+.denis-identidad-con-foto {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+}
+
+.denis-identidad-con-foto .barbero-nombre {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.denis-foto-perfil {
+    flex: 0 0 auto;
+    width: 52px;
+    height: 52px;
+    border: 1px solid #ffffff40;
+    border-radius: 12px;
+    background: #333;
+    object-fit: cover;
+}
+
+.denis-identidad-con-foto .denis-foto-perfil[hidden] {
+    display: none;
+}
+
+.barbero-header:has(.denis-identidad-con-foto) {
+    gap: 8px;
+}
+
+.barbero-header:has(.denis-identidad-con-foto) .estado {
+    flex-shrink: 0;
+}
+
+.denis-foto-vista {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-width: 0;
+}
+
+.denis-foto-vista .denis-foto-perfil {
+    width: 72px;
+    height: 72px;
+}
+
+.denis-foto-vista p {
+    overflow-wrap: anywhere;
+}
+
+.denis-foto-form input[type="file"] {
+    max-width: 100%;
+    font-size: 1rem;
+    line-height: 1.5;
+}
+
+.denis-foto-form input[type="file"]::file-selector-button {
+    min-height: 40px;
+    padding: 6px 10px;
+    margin-inline-end: 8px;
+    border: 1px solid #ad9f88;
+    border-radius: 7px;
+    background: #f8e8b9;
+    color: #3e2b0b;
+    font: inherit;
+    cursor: pointer;
+}
+
+@media (max-width: 480px) {
+    .denis-identidad-con-foto {
+        gap: 8px;
+    }
+
+    .denis-identidad-con-foto .denis-foto-perfil {
+        width: 42px;
+        height: 42px;
+        border-radius: 10px;
+    }
+}

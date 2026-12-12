@@ -2,6 +2,7 @@
 <html lang="es">
 <head>
     <meta charset="UTF-8">
+    <meta name="robots" content="noindex, nofollow">
     <title>Login | Denis Barber Shop</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -9,6 +10,7 @@
     <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;500;600;700&display=swap" rel="stylesheet">
 
     <style>
+        [hidden] { display: none !important; }
         * {
             box-sizing: border-box;
             font-family: 'Poppins', sans-serif;
@@ -157,18 +159,17 @@
 
         <!-- FORM -->
         <div class="login-form">
-            <h1>Acceso Barberos</h1>
-            <p>Ingresá con tu correo autorizado</p>
-
-            <form id="loginForm">
+            <h1 id="denis-login-titulo">Acceso del personal</h1>
+            <p id="denis-login-descripcion">Ingresá con tu correo autorizado.</p>
+            <form id="loginForm" hidden>
                 <div class="input-group">
                     <label for="email">Correo</label>
-                    <input type="email" id="email" required>
+                    <input type="email" id="email" autocomplete="username" required>
                 </div>
 
                 <div class="input-group">
                     <label for="password">Contraseña</label>
-                    <input type="password" id="password" required>
+                    <input type="password" id="password" autocomplete="current-password" required>
                 </div>
 
                 <button type="submit" class="btn-login">
@@ -179,6 +180,7 @@
             </form>
 
             <footer>
+                <p style="margin:12px 0"><a href="index.html" style="color:#ccc">Volver al inicio</a></p>
                 © 2026 Denis Barber Shop
             </footer>
         </div>
@@ -187,8 +189,10 @@
 
     <!-- Scripts -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="supabaseClient.js"></script>
-    <script src="login.js"></script>
+    <script src="denis-config.js?v=20261212"></script>
+    <script src="supabaseClient.js?v=20261212"></script>
+    <script src="denisAcceso.js?v=20261212"></script>
+    <script src="login.js?v=20261212"></script>
 
 </body>
 </html>
