@@ -2497,3 +2497,138 @@ footer i {
     cursor: not-allowed;
     box-shadow: none;
 }
+
+/* ===== DENIS V2.1 | Filtros de turnos (Admin y Personal) ===== */
+/* Alcance exclusivo: los dos grupos de filtros. No afecta agenda ni reservas. */
+@media screen {
+    .filtros-section > :is(.filtros, .filtros-panel) {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(165px, .85fr);
+        align-items: end;
+        gap: 16px;
+        margin: 18px 0 0;
+        padding: 20px;
+        border: 1px solid #e9e5dc;
+        border-radius: 14px;
+        background: #faf9f6;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) > :is(.form-group, .filtro-group) {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 7px;
+        min-width: 0;
+        margin: 0;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) > :is(.form-group, .filtro-group) > label {
+        display: block;
+        margin: 0;
+        font-family: inherit;
+        font-size: .84rem;
+        font-weight: 600;
+        line-height: 1.5;
+        color: #4d473b;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) > :is(.form-group, .filtro-group):last-child > label {
+        display: none;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) :is(input[type="date"], select) {
+        display: block;
+        box-sizing: border-box;
+        width: 100%;
+        min-width: 0;
+        height: 52px;
+        padding: 0 13px;
+        border: 1px solid #d9d5cc;
+        border-radius: 10px;
+        background-color: #fff;
+        color: #242424;
+        font-family: inherit;
+        font-size: 1rem;
+        font-weight: 500;
+        line-height: normal;
+        box-shadow: 0 2px 4px rgba(28, 24, 15, .035);
+        transition: border-color .15s ease, box-shadow .15s ease;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) select {
+        cursor: pointer;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) :is(input[type="date"], select):not(:disabled):hover {
+        border-color: #b9a15d;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) :is(input[type="date"], select):focus {
+        outline: none;
+        border-color: #ad8422;
+        box-shadow: 0 0 0 3px rgba(173, 132, 34, .19);
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) select:disabled {
+        opacity: 1;
+        color: #595347;
+        -webkit-text-fill-color: #595347;
+        background-color: #efede7;
+        border-color: #e0dcd2;
+        cursor: not-allowed;
+        box-shadow: none;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) :is(#limpiar-filtros, #limpiar-filtros-panel) {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+        width: 100%;
+        min-height: 52px;
+        padding: 10px 12px;
+        border: 1px solid #292929;
+        border-radius: 10px;
+        background: #242424;
+        color: #fff;
+        font-family: inherit;
+        font-size: .88rem;
+        font-weight: 600;
+        line-height: 1.35;
+        text-align: center;
+        box-shadow: 0 3px 7px rgba(0, 0, 0, .10);
+        transition: background-color .15s ease, border-color .15s ease;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) :is(#limpiar-filtros, #limpiar-filtros-panel) i {
+        color: #e2be55;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) :is(#limpiar-filtros, #limpiar-filtros-panel):hover {
+        background: #383329;
+        border-color: #b79845;
+        transform: none;
+    }
+
+    .filtros-section > :is(.filtros, .filtros-panel) :is(#limpiar-filtros, #limpiar-filtros-panel):focus-visible {
+        outline: 3px solid #b79845;
+        outline-offset: 3px;
+    }
+}
+
+@media screen and (max-width: 980px) {
+    .filtros-section > :is(.filtros, .filtros-panel) {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 14px;
+        padding: 16px;
+    }
+}
+
+@media screen and (max-width: 560px) {
+    .filtros-section > :is(.filtros, .filtros-panel) {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+        margin-top: 14px;
+        padding: 12px;
+    }
+}
